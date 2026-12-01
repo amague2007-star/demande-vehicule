@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ADKOUL V9.28 — Gestion Logistique (test)</title>
+<title>ADKOUL V9.29 — Gestion Logistique (test)</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
@@ -313,6 +313,9 @@
   .auto-refresh-indicator.show { opacity: 1; }
 
 /* Tableau de bord exclusif aux missions de location */
+body:not(.assistant-location-mode) .assistant-graphs-heading,
+body:not(.assistant-location-mode) .location-charts{display:none}
+.chart-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#64748b;font-size:12px;padding:8px}
 #locationDashboard{display:none;padding:18px 20px 0}
 .location-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;color:#1e3c72}
 .location-title h2{font-size:19px}.location-title p{font-size:12px;color:#64748b;margin-top:4px}
@@ -917,6 +920,11 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     const adminName = sessionStorage.getItem('admin_name') || 'Admin';
     const role = sessionStorage.getItem('admin_role') || 'logistique';
     document.getElementById('userName').textContent = adminName;
+    document.body.classList.toggle('assistant-location-mode', role === 'assistant_logistique');
+    document.getElementById('locationDashboard').style.display = 'block';
+    document.querySelector('.location-title').style.display = role === 'assistant_logistique' ? '' : 'none';
+    document.getElementById('locationDataStatus').style.display = role === 'assistant_logistique' ? '' : 'none';
+    document.querySelector('.assistant-list-title').textContent = role === 'assistant_logistique' ? 'Ordres de mission — Véhicules de location' : 'Ordres de mission';
     
     if (role === 'rh') {
       document.getElementById('navAccueil').style.display = 'none';
@@ -1495,6 +1503,10 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     typeOrdreActif = type;
     document.querySelectorAll('#typeTabs .type-tab').forEach(t => t.classList.remove('active'));
     if(btn) btn.classList.add('active');
+    if (getAdminRole() !== 'assistant_logistique') {
+      rafraichirSelectsAvances();
+      if (document.getElementById('advancedFiltersBody').classList.contains('open')) { appliquerFiltresAvances(); return; }
+    }
     afficherOrdres();
   }
 
@@ -1509,8 +1521,11 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
       tousLesOrdres = await apiCall(chemin);
       if (assistant) typeOrdreActif = 'Véhicule Location';
       mettreAJourNotifications();
-      if (!assistant) rafraichirSelectsAvances();
-      afficherOrdres();
+      if (!assistant) {
+        rafraichirSelectsAvances();
+        if (document.getElementById('advancedFiltersBody').classList.contains('open')) appliquerFiltresAvances();
+        else afficherOrdres();
+      } else afficherOrdres();
       if (assistant) actualiserDashboardLocation();
       if(document.getElementById('accueilSection').style.display === 'block') mettreAJourGraphiques();
     } catch (err) { if (container) container.textContent = '❌ Erreur de chargement des missions : ' + err.message; if (getAdminRole() === 'assistant_logistique') { const el=document.getElementById('locationDataStatus'); if(el) el.textContent='⚠️ Chargement impossible : les statistiques ne sont pas à jour.'; const z=document.getElementById('locationNotificationList'); if(z) z.textContent='⚠️ Impossible de charger les notifications : ' + err.message; } }
@@ -1823,7 +1838,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     ouvrirNotificationChauffeur(chauffeur, message);
   }
 
-  function exporterCSV(type) {
+  function exporterCSV(type, valideesSeulement = false) {
     if (getAdminRole() === 'assistant_logistique') return;
     if (typeof XLSX === 'undefined') { alert('❌ Bibliothèque Excel non chargée. Vérifiez votre connexion.'); return; }
 
@@ -1870,6 +1885,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
       listeBase = listeBase.filter(o => o.statut !== 'validee' || window._afFilteredIds.has(o.id));
     }
     const listeFinale = listeBase.filter(o => {
+      if (valideesSeulement && o.statut !== 'validee') return false;
       let matchStatut = false;
       if (filtreStatut === 'tous') matchStatut = true;
       else if (filtreStatut === 'retard') matchStatut = estEnRetard(o);
@@ -1906,10 +1922,16 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     if (body.classList.contains('open')) { appliquerFiltresAvances(); } else { window._afFilteredIds = null; afficherOrdres(); }
   }
 
+  function missionsValideesCategorie() {
+    return (tousLesOrdres || []).filter(o => o.statut === 'validee' &&
+      (getAdminRole() !== 'assistant_logistique' || o.moyen_deplacement === 'Véhicule Location') &&
+      (typeOrdreActif === 'tous' || o.moyen_deplacement === typeOrdreActif ||
+       (typeOrdreActif === 'Véhicule ONG ADKOUL' && o.moyen_deplacement === 'Véhicule ONG')));
+  }
   function rafraichirSelectsAvances() {
   // On ne remplit les selects qu'avec les missions VALIDÉES
   // (cohérent avec le titre "Filtres avancés — Missions validées")
-  const missionsValidees = (tousLesOrdres || []).filter(o => o.statut === 'validee');
+  const missionsValidees = missionsValideesCategorie();
 
   // Projets uniques, triés alphabétiquement
   const projets = [...new Set(
@@ -1960,7 +1982,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
   const numero      = getVal('afNumero').toLowerCase();
 
   // Base : uniquement les missions VALIDÉES (logique du panneau)
-  const missionsValidees = (tousLesOrdres || []).filter(o => o.statut === 'validee');
+  const missionsValidees = missionsValideesCategorie();
 
   // Filtrage combiné (ET logique)
   const filtrees = missionsValidees.filter(o => {
@@ -2025,7 +2047,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
   // 3. Remettre le bandeau d'information à son état par défaut
   const info = document.getElementById('afResultInfo');
   if (info) {
-    const nbValidees = (tousLesOrdres || []).filter(o => o.statut === 'validee').length;
+    const nbValidees = missionsValideesCategorie().length;
     info.textContent = `Filtres avancés appliqués sur les missions validées uniquement (${nbValidees} mission(s) validée(s)).`;
   }
 
@@ -2035,7 +2057,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
 
   function exporterExcelMissionsValidees() {
     // Logique d'export spécifique
-    exporterCSV('ordres');
+    exporterCSV('ordres', true);
   }
 
 
@@ -2080,22 +2102,33 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     }
     const status = document.getElementById('locationDataStatus');
     status.textContent = `${ordres.length} mission(s) de location chargée(s) • Actualisation automatique toutes les 60 secondes`;
-    if (typeof Chart === 'undefined') { status.textContent += ' • Graphiques indisponibles : Chart.js non chargé'; return; }
+    if (typeof Chart === 'undefined') status.textContent += ' • Graphiques indisponibles : Chart.js non chargé';
     const couleurs=['#f59e0b','#e87920','#22a865','#e54848','#234477','#8b5cf6','#14b8a6'];
     const tracer = (id, type, labels, valeurs, options={}) => {
       const canvas=document.getElementById(id);if(!canvas)return;
-      if(locationCharts[id])locationCharts[id].destroy();
+      if(locationCharts[id]) { locationCharts[id].destroy(); delete locationCharts[id]; }
+      canvas.parentElement.querySelector('.chart-empty')?.remove();
+      const indisponible = typeof Chart === 'undefined';
+      if (indisponible || !valeurs.some(v => v > 0)) {
+        canvas.style.display = 'none';
+        const message = document.createElement('div');
+        message.className = 'chart-empty';
+        message.textContent = indisponible ? 'Graphiques indisponibles' : 'Aucune donnée disponible';
+        canvas.parentElement.appendChild(message);
+        return;
+      }
+      canvas.style.display = '';
       locationCharts[id]=new Chart(canvas.getContext('2d'),{type,data:{labels,datasets:[{label:'Missions',data:valeurs,backgroundColor:type==='line'?'#234477':couleurs,borderColor:'#234477',borderWidth:type==='line'?2:0,fill:false,tension:.25,borderRadius:type==='bar'?5:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:type==='doughnut',position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:type==='doughnut'?{}:{y:{beginAtZero:true,ticks:{precision:0}}},...options}});
     };
-    const statuts=['en_attente','affecte_logistique','validee'];
-    tracer('locationChartStatus','doughnut',['Attente logistique','Attente RH','Validées'],statuts.map(st=>ordres.filter(o=>o.statut===st).length));
+    const statuts=['en_attente','affecte_logistique','validee','refusee'];
+    tracer('locationChartStatus','doughnut',['Attente logistique','Attente RH','Validées','Refusées'],statuts.map(st=>ordres.filter(o=>o.statut===st).length));
     const annee=new Date().getFullYear();const mois=Array(12).fill(0);
     ordres.forEach(o=>{const d=new Date(o.date_depart||o.created_at);if(!isNaN(d)&&d.getFullYear()===annee)mois[d.getMonth()]++;});
     tracer('locationChartMonthly','bar',['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'],mois);
     const projets={};ordres.forEach(o=>{const p=o.projet||'Non précisé';projets[p]=(projets[p]||0)+1;});
     tracer('locationChartProjects','doughnut',Object.keys(projets),Object.values(projets));
-    const affectees=ordres.filter(o=>o.chauffeur_assigne && o.chauffeur_assigne!=='Aucun (Bus/Avion)').length;
-    tracer('locationChartAssignments','bar',['Chauffeur affecté','Sans chauffeur'],[affectees,ordres.length-affectees]);
+    const affectees=ordres.filter(o=>o.vehicule_assigne && o.chauffeur_assigne && o.chauffeur_assigne!=='Aucun (Bus/Avion)').length;
+    tracer('locationChartAssignments','bar',['Véhicule et chauffeur affectés','Affectation incomplète'],[affectees,ordres.length-affectees]);
   }
 
   function demarrerAutoRefresh() {

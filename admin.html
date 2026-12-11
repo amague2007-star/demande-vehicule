@@ -712,7 +712,9 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
       <button class="btn-reveal" type="button" onclick="togglePassword('editUserNewPassword', this)">👁️</button>
     </div>
     <label>Confirmer le nouveau mot de passe *</label>
-    <input type="password" id="editUserNewPassword2" placeholder="Confirmez le nouveau mot de passe">
+    <input type="password" id="editUserNewPassword2" autocomplete="new-password" placeholder="Confirmez le nouveau mot de passe">
+    <label>Votre mot de passe administrateur *</label>
+    <input type="password" id="editUserAdminPassword" autocomplete="current-password" placeholder="Confirmez votre identité">
     <div class="modal-actions">
       <button class="btn-cancel" onclick="fermerModal()">Annuler</button>
       <button class="btn-valider" onclick="confirmerEditUserPwd()">✅ Modifier</button>
@@ -1093,7 +1095,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
             
           </div>
           <div class="user-actions">
-            <button class="btn-edit-user" disabled title="Réinitialisation sécurisée non disponible">🔒 Mot de passe</button>
+            <button class="btn-edit-user" ${getAdminRole() === 'logistique' && Number(myId) === 13 ? `onclick="ouvrirModalEditUserPwd(${Number(u.id)})"` : 'disabled'} title="Réinitialisation sécurisée">🔒 Mot de passe</button>
             <button class="btn-del-user" ${canDelete && getAdminRole() === 'logistique' && Number(myId) === 13 ? `onclick="supprimerUser(${u.id})"` : 'disabled'} title="${canDelete ? 'Supprimer ce compte après confirmation' : 'Compte protégé'}">🗑️ Supprimer</button>
           </div>
         </div>`;
@@ -1101,7 +1103,11 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
   }
 
   function ouvrirModalEditUserPwd(id, nom) {
-    if (getAdminRole() === 'assistant_logistique') return;
+    if (getAdminRole() !== 'logistique' || Number(getAdminId()) !== 13) return;
+    const cible = tousLesUsers.find(u => Number(u.id) === Number(id));
+    if (!cible) return;
+    nom = cible.nom;
+    document.getElementById('editUserAdminPassword').value = '';
     userEnCoursEdition = id;
     document.getElementById('editUserPwdInfo').textContent = `Définir un nouveau mot de passe pour ${nom}.`;
     document.getElementById('editUserNewPassword').value = '';
@@ -1109,7 +1115,31 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     document.getElementById('modalEditUserPwd').classList.add('active');
   }
 
-  async function confirmerEditUserPwd() { alert('Action désactivée : mot de passe géré par Supabase Auth.'); }
+  let resetPwdBusy = false;
+  async function confirmerEditUserPwd() {
+    if (resetPwdBusy || getAdminRole() !== 'logistique' || Number(getAdminId()) !== 13) return;
+    const cible = tousLesUsers.find(u => Number(u.id) === Number(userEnCoursEdition));
+    const p = document.getElementById('editUserNewPassword');
+    const p2 = document.getElementById('editUserNewPassword2');
+    const ap = document.getElementById('editUserAdminPassword');
+    if (!cible || p.value.length < 12 || p.value.length > 128 || p.value !== p2.value || !ap.value) {
+      alert('Vérifiez les mots de passe (12 à 128 caractères) et votre confirmation administrateur.'); return;
+    }
+    resetPwdBusy = true;
+    try {
+      const {data:{session}} = await adkoulAuth.auth.getSession();
+      if (!session?.access_token) throw Error('Reconnectez-vous.');
+      const response = await fetch(ADKOUL_ADMIN_SUPABASE_URL + '/functions/v1/secure-admin-users', {
+        method:'POST', headers:{apikey:ADKOUL_ADMIN_SUPABASE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+        body:JSON.stringify({action:'reset_password',id:Number(cible.id),email:cible.email,password:p.value,admin_password:ap.value}),cache:'no-store'
+      });
+      const result = await response.json().catch(()=>({}));
+      if (!response.ok || result.success !== true) throw Error(result.error || 'Modification non confirmée.');
+      document.getElementById('modalEditUserPwd').classList.remove('active');
+      alert('Mot de passe modifié. Transmettez-le par un canal privé.');
+    } catch(err) { alert(err.message || 'Modification non confirmée.'); }
+    finally { p.value=''; p2.value=''; ap.value=''; resetPwdBusy=false; }
+  }
 
   function ouvrirModalAjoutUser() {
     if (getAdminRole() === 'assistant_logistique') return;

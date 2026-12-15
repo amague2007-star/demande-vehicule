@@ -1030,14 +1030,29 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
           const champs={chauffeur:'Nom du chauffeur',telephone_chauffeur:'Téléphone du chauffeur',vehicule:'Véhicule',immatriculation:'Immatriculation'};
           const inputs={};
           for(const [k,label] of Object.entries(champs)){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.style.cssText='display:block;width:100%;padding:10px';i.value=d[k]||'';i.maxLength=200;i.required=k!=='telephone_chauffeur';l.appendChild(i);f.appendChild(l);inputs[k]=i;}
-          if(d.type_vehicule==='VEHICULE_ADKOUL'){
+          {
+            const select=document.createElement('select');select.required=true;select.style.cssText='display:block;width:100%;padding:10px';
+            select.add(new Option('— Sélectionnez un chauffeur —',''));
+            Object.keys(CHAUFFEURS).forEach(n=>select.add(new Option(n,n)));
+            select.add(new Option('Autre — Saisie manuelle','__AUTRE__'));
+            const champ=inputs.chauffeur,tel=inputs.telephone_chauffeur;
+            champ.parentElement.insertBefore(select,champ);
+            const remplir=(initial=false)=>{const autre=select.value==='__AUTRE__';champ.type=autre?'text':'hidden';champ.required=autre;tel.readOnly=!autre;
+              if(!autre){champ.value=select.value;tel.value=CHAUFFEURS[select.value]||'';}else if(!initial){champ.value='';tel.value='';}};
+            select.value=d.chauffeur?(Object.hasOwn(CHAUFFEURS,d.chauffeur)?d.chauffeur:'__AUTRE__'):'';
+            remplir(true);select.addEventListener('change',()=>remplir());
+          }
+          {
             const flotte=[['TOYOTA PRADO','40 OI 0346'],['TOYOTA HARD TOP PICKUP','40 OI 0284'],['TOYOTA 105','BL 3015'],['TOYOTA HARD TOP PICKUP','CG 7085'],['TOYOTA HARD TOP PICKUP','BR 5426']];
             const choix=document.createElement('select');choix.required=true;choix.style.cssText='display:block;width:100%;padding:10px';
-            choix.add(new Option('— Sélectionnez un véhicule ADKOUL —',''));
-            flotte.forEach(([nom,immat])=>choix.add(new Option(nom+' — '+immat,immat)));
-            const champ=inputs.vehicule;champ.type='hidden';champ.parentElement.appendChild(choix);inputs.immatriculation.readOnly=true;
-            const remplir=()=>{const v=flotte.find(x=>x[1]===choix.value);champ.value=v?v[0]:'';inputs.immatriculation.value=v?v[1]:'';};
-            choix.value=d.immatriculation||'';remplir();choix.addEventListener('change',remplir);
+            choix.add(new Option('— Sélectionnez un véhicule —',''));
+            if(d.type_vehicule==='VEHICULE_ADKOUL')flotte.forEach(([nom,immat])=>choix.add(new Option(nom+' — '+immat,immat)));
+            choix.add(new Option('Autre — Saisie manuelle','__AUTRE__'));
+            const champ=inputs.vehicule,immat=inputs.immatriculation;champ.parentElement.insertBefore(choix,champ);
+            const remplir=(initial=false)=>{const autre=choix.value==='__AUTRE__';champ.type=autre?'text':'hidden';champ.required=autre;immat.readOnly=!autre;
+              if(!autre){const v=flotte.find(x=>x[1]===choix.value);champ.value=v?v[0]:'';immat.value=v?v[1]:'';}else if(!initial){champ.value='';immat.value='';}};
+            choix.value=d.type_vehicule==='VEHICULE_LOCATION'?'__AUTRE__':d.immatriculation?(flotte.some(x=>x[1]===d.immatriculation)?d.immatriculation:'__AUTRE__'):'';
+            remplir(true);choix.addEventListener('change',()=>remplir());
           }
           const b=document.createElement('button');b.type='submit';b.textContent='Valider l’attribution';f.appendChild(b);
           f.addEventListener('submit',async e=>{e.preventDefault();if(!confirm('Confirmer cette attribution ?'))return;b.disabled=true;try{

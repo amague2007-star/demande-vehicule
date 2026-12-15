@@ -1060,7 +1060,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
             const payload=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
             if(!payload.chauffeur||!payload.vehicule||!payload.immatriculation)throw new Error('Champs obligatoires manquants');
             const {data:result,error}=await adkoulAuth.functions.invoke('valider-attribution',{body:{id:d.id,...payload}});
-            if(error||!result?.success)throw new Error(result?.error||error?.message||'Validation impossible');
+            if(error){let detail;try{detail=await error.context?.json();}catch{}throw new Error(detail?.error||detail?.message||error.message||'Validation impossible');}if(!result?.success)throw new Error(result?.error||'Validation impossible');
             alert(result.notification_envoyee?'Attribution validée et mail envoyé.':'Attribution validée, mais mail non envoyé. Contactez le demandeur.');await chargerAttributions();
           }catch(err){alert(err.message||'Erreur de validation');}finally{b.disabled=false;}});
           bloc.appendChild(f);

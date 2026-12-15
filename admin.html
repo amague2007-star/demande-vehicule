@@ -1059,9 +1059,9 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
             const {data:{user},error:authError}=await adkoulAuth.auth.getUser();if(authError||!user)throw new Error('Connexion requise');
             const payload=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
             if(!payload.chauffeur||!payload.vehicule||!payload.immatriculation)throw new Error('Champs obligatoires manquants');
-            const {data:updated,error}=await adkoulAuth.from('attributions_vehicules').update({...payload,statut:'VALIDEE',valide_par:user.id,date_validation:new Date().toISOString()}).eq('id',d.id).eq('statut','EN_ATTENTE').select('id');
-            if(error)throw error;if(updated.length!==1)throw new Error('Demande déjà traitée ou accès refusé');
-            alert('Attribution enregistrée. Notification automatique non encore activée.');await chargerAttributions();
+            const {data:result,error}=await adkoulAuth.functions.invoke('valider-attribution',{body:{id:d.id,...payload}});
+            if(error||!result?.success)throw new Error(result?.error||error?.message||'Validation impossible');
+            alert(result.notification_envoyee?'Attribution validée et mail envoyé.':'Attribution validée, mais mail non envoyé. Contactez le demandeur.');await chargerAttributions();
           }catch(err){alert(err.message||'Erreur de validation');}finally{b.disabled=false;}});
           bloc.appendChild(f);
         }else{add('p','Chauffeur : '+(d.chauffeur||'—')+' | Véhicule : '+(d.vehicule||'—')+' | Immatriculation : '+(d.immatriculation||'—'));add('p',d.notification_envoyee?'Mail envoyé':'Mail non envoyé');}

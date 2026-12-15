@@ -392,7 +392,19 @@ body.assistant-location-mode .location-notification-panel p{margin:0;padding:10p
 body.assistant-location-mode .location-notification-refresh{margin-top:9px;padding:9px 12px;background:#1e3c72;color:white;border:0;border-radius:8px;cursor:pointer;font-weight:600;width:100%}
 body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 </style>
-</head>
+<style>
+#attributionsSection{max-width:1200px;margin:24px auto;color:#172b4d}
+#attributionsSection h2{font-size:25px;margin-bottom:8px}
+#attributionsSection article{box-shadow:0 3px 14px #142d5010;line-height:1.65}
+#attributionsSection article h3{color:#173b65;margin-bottom:10px}
+#attributionsSection form{margin-top:16px}
+#attributionsSection label{font-weight:600;font-size:14px}
+#attributionsSection input,#attributionsSection select{border:1px solid #b9c7d8;border-radius:7px;background:#fff;color:#172b4d;box-sizing:border-box}
+#attributionsSection input[readonly]{background:#eef3f8}
+#attributionsSection button{background:#1e3c72;color:white;border:0;border-radius:7px;padding:10px 16px;font-weight:600;cursor:pointer;margin-top:8px}
+#attributionsSection button[type=submit]{background:#167047}
+#attributionsSection button:disabled{opacity:.55;cursor:wait}
+</style></head>
 <body>
 
 <div id="autoRefreshIndicator" class="auto-refresh-indicator">🔄 Actualisation...</div>
@@ -1024,7 +1036,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     try{
       const {data,error}=await adkoulAuth.from('attributions_vehicules').select('*').order('created_at',{ascending:false});
       if(error) throw error;
-      etat.textContent=data.length+' demande(s)';
+      etat.textContent=data.length?data.length+' demande(s) — '+data.filter(x=>x.statut==='EN_ATTENTE').length+' en attente':'Aucune demande enregistrée pour le moment.';
       for(const d of data){
         const bloc=document.createElement('article'); bloc.style.cssText='background:white;border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:14px 0';
         const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;bloc.appendChild(e);return e;};

@@ -443,7 +443,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
       <button class="nav-btn" id="navOrdres" onclick="afficherSection('ordres')">
         📄 Ordres (RH) <span class="notification-badge" id="badgeOrdres">0</span>
       </button>
-      <button class="nav-btn" id="navAttributions" style="display:none" onclick="afficherSection('attributions')">🚘 Attributions</button>
+      <button class="nav-btn" id="navAttributions" style="display:none" onclick="afficherSection('attributions')">🚘 Attributions <span class="notification-badge" id="badgeAttributions" aria-label="Demandes en attente">0</span></button>
       <button class="nav-btn" id="navUsers" onclick="afficherSection('users')">👥 Utilisateurs</button>
       
       <div class="user-badge">
@@ -1031,6 +1031,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     alert('Attribution validée et mail accepté par EmailJS.');
   }
   async function chargerAttributions(){
+    actualiserBadgeAttributions();
     const liste=document.getElementById('attributionListe'), etat=document.getElementById('attributionEtat');
     liste.replaceChildren(); etat.textContent='Chargement…';
     try{
@@ -2252,9 +2253,21 @@ function afficherSection(section) {
     tracer('locationChartAssignments','bar',['Véhicule et chauffeur affectés','Affectation incomplète'],[affectees,ordres.length-affectees]);
   }
 
+  async function actualiserBadgeAttributions(){
+    const badge=document.getElementById('badgeAttributions');
+    if(!badge)return;
+    if(!['logistique','directeur_logistique','assistant_logistique'].includes(getAdminRole())){badge.style.display='none';return;}
+    try{
+      const {count,error}=await adkoulAuth.from('attributions_vehicules').select('id',{count:'exact',head:true}).eq('statut','EN_ATTENTE');
+      if(error)throw error;
+      badge.textContent=String(count||0);badge.style.display=count>0?'inline-block':'none';
+    }catch(e){console.warn('Compteur attributions :',e.message);}
+  }
   function demarrerAutoRefresh() {
+    actualiserBadgeAttributions();
     if (_autoRefreshInterval) clearInterval(_autoRefreshInterval);
     _autoRefreshInterval = setInterval(() => {
+      actualiserBadgeAttributions();
       const indicator = document.getElementById('autoRefreshIndicator');
       if(indicator) indicator.classList.add('show');
       if (getAdminRole() !== 'assistant_logistique') { chargerDemandes(); chargerUsers(); }

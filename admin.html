@@ -1030,6 +1030,15 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
           const champs={chauffeur:'Nom du chauffeur',telephone_chauffeur:'Téléphone du chauffeur',vehicule:'Véhicule',immatriculation:'Immatriculation'};
           const inputs={};
           for(const [k,label] of Object.entries(champs)){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.style.cssText='display:block;width:100%;padding:10px';i.value=d[k]||'';i.maxLength=200;i.required=k!=='telephone_chauffeur';l.appendChild(i);f.appendChild(l);inputs[k]=i;}
+          if(d.type_vehicule==='VEHICULE_ADKOUL'){
+            const flotte=[['TOYOTA PRADO','40 OI 0346'],['TOYOTA HARD TOP PICKUP','40 OI 0284'],['TOYOTA 105','BL 3015'],['TOYOTA HARD TOP PICKUP','CG 7085'],['TOYOTA HARD TOP PICKUP','BR 5426']];
+            const choix=document.createElement('select');choix.required=true;choix.style.cssText='display:block;width:100%;padding:10px';
+            choix.add(new Option('— Sélectionnez un véhicule ADKOUL —',''));
+            flotte.forEach(([nom,immat])=>choix.add(new Option(nom+' — '+immat,immat)));
+            const champ=inputs.vehicule;champ.type='hidden';champ.parentElement.appendChild(choix);inputs.immatriculation.readOnly=true;
+            const remplir=()=>{const v=flotte.find(x=>x[1]===choix.value);champ.value=v?v[0]:'';inputs.immatriculation.value=v?v[1]:'';};
+            choix.value=d.immatriculation||'';remplir();choix.addEventListener('change',remplir);
+          }
           const b=document.createElement('button');b.type='submit';b.textContent='Valider l’attribution';f.appendChild(b);
           f.addEventListener('submit',async e=>{e.preventDefault();if(!confirm('Confirmer cette attribution ?'))return;b.disabled=true;try{
             const {data:{user},error:authError}=await adkoulAuth.auth.getUser();if(authError||!user)throw new Error('Connexion requise');

@@ -404,6 +404,25 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
 #attributionsSection button{background:#1e3c72;color:white;border:0;border-radius:7px;padding:10px 16px;font-weight:600;cursor:pointer;margin-top:8px}
 #attributionsSection button[type=submit]{background:#167047}
 #attributionsSection button:disabled{opacity:.55;cursor:wait}
+</style><style>
+#attributionsSection{max-width:1320px;margin:12px auto}
+#attributionsSection .att-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;background:linear-gradient(120deg,#142d50,#28558a);color:white;padding:30px;border-radius:16px}
+#attributionsSection .att-hero h2{color:white;margin:8px 0;font-size:26px}
+.att-hero small{letter-spacing:1.5px;opacity:.8}.att-hero p{opacity:.9}
+#attributionsSection .att-hero button{background:white;color:#193b65;white-space:nowrap}
+.att-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:22px 0}
+.att-kpis>div{background:white;border-radius:12px;padding:20px;border-left:4px solid #28558a;box-shadow:0 3px 12px #142d5010}
+.att-kpis>div:nth-child(2){border-color:#e69b27}.att-kpis>div:nth-child(3){border-color:#198754}.att-kpis>div:nth-child(4){border-color:#5977a8}
+.att-kpis span{font-size:13px;color:#52647a}.att-kpis strong{display:block;font-size:32px;margin-top:10px}
+.att-panel{background:white;border:1px solid #e1e7ef;border-radius:14px;padding:22px;box-shadow:0 4px 16px #142d5009}
+.att-toolbar{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;border-bottom:1px solid #e5eaf0;padding-bottom:18px}
+.att-toolbar h3{font-size:18px}.att-toolbar p{color:#64748b;font-size:13px;margin-top:5px}.att-filters{display:flex;gap:8px;flex-wrap:wrap}.att-filters input,.att-filters select{padding:10px}
+.att-empty{text-align:center;padding:55px 12px;color:#64748b}.att-empty strong{display:block;color:#203b60;font-size:19px;margin:12px}.att-empty .att-icon{font-size:42px}
+#attributionsSection article{border-left:4px solid #e69b27!important;padding:22px!important}
+#attributionsSection article[data-status="VALIDEE"]{border-left-color:#198754!important}
+#attributionsSection article form{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none!important}
+#attributionsSection article form button{grid-column:1/-1;justify-self:start}
+@media(max-width:760px){.att-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#attributionsSection .att-hero{flex-wrap:wrap}#attributionsSection article form{grid-template-columns:1fr}.att-filters input{max-width:100%}}
 </style></head>
 <body>
 
@@ -455,7 +474,10 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     </div>
   </header>
 
-  <section id="attributionsSection" style="display:none;padding:20px"><h2>Attribution de chauffeur et véhicule</h2><p>Demandes professionnelles — Service logistique</p><button type="button" onclick="chargerAttributions()">Actualiser</button><p id="attributionEtat" role="status"></p><div id="attributionListe"></div></section>
+  <section id="attributionsSection" style="display:none;padding:20px">
+<div class="att-hero"><div><small>ONG ADKOUL / SERVICE LOGISTIQUE</small><h2>Attribution de chauffeur et véhicule</h2><p>Centralisez et suivez les demandes de déplacement professionnel.</p></div><button type="button" onclick="chargerAttributions()">↻ Actualiser</button></div>
+<div class="att-kpis"><div><span>📋 Total des demandes</span><strong id="attTotal">0</strong></div><div><span>⏳ En attente</span><strong id="attPending">0</strong></div><div><span>✓ Validées</span><strong id="attValid">0</strong></div><div><span>✉ Notifications envoyées</span><strong id="attSent">0</strong></div></div>
+<div class="att-panel"><div class="att-toolbar"><div><h3>Registre des attributions</h3><p id="attributionEtat" role="status"></p></div><div class="att-filters"><input id="attSearch" placeholder="Rechercher un agent, une destination…" oninput="filtrerAttributions()"><select id="attFilter" onchange="filtrerAttributions()"><option value="">Tous les statuts</option><option value="EN_ATTENTE">En attente</option><option value="VALIDEE">Validées</option><option value="REJETEE">Rejetées</option><option value="ANNULEE">Annulées</option></select></div></div><div id="attributionListe"></div></div></section>
   <div id="accueilSection">
     <div class="dash-filters">
       <select id="filtreDateAccueil" onchange="mettreAJourGraphiques()">
@@ -1030,7 +1052,11 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     if(error||!data?.success)throw new Error('Mail accepté par EmailJS, mais suivi non enregistré. Vérifiez avant de renvoyer.');
     alert('Attribution validée et mail accepté par EmailJS.');
   }
-  async function chargerAttributions(){
+  function filtrerAttributions(){
+ const q=document.getElementById('attSearch').value.trim().toLowerCase(),st=document.getElementById('attFilter').value;
+ document.querySelectorAll('#attributionListe article').forEach(e=>{e.hidden=!!((st&&e.dataset.status!==st)||(q&&!e.dataset.search.includes(q)));});
+}
+async function chargerAttributions(){
     actualiserBadgeAttributions();
     const liste=document.getElementById('attributionListe'), etat=document.getElementById('attributionEtat');
     liste.replaceChildren(); etat.textContent='Chargement…';
@@ -1038,8 +1064,14 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
       const {data,error}=await adkoulAuth.from('attributions_vehicules').select('*').order('created_at',{ascending:false});
       if(error) throw error;
       etat.textContent=data.length?data.length+' demande(s) — '+data.filter(x=>x.statut==='EN_ATTENTE').length+' en attente':'Aucune demande enregistrée pour le moment.';
+      document.getElementById('attTotal').textContent=data.length;
+      document.getElementById('attPending').textContent=data.filter(x=>x.statut==='EN_ATTENTE').length;
+      document.getElementById('attValid').textContent=data.filter(x=>x.statut==='VALIDEE').length;
+      document.getElementById('attSent').textContent=data.filter(x=>x.notification_envoyee).length;
+      if(!data.length){const empty=document.createElement('div');empty.className='att-empty';empty.innerHTML='<div class="att-icon">📋</div><strong>Aucune demande pour le moment</strong><p>Les nouvelles demandes de déplacement apparaîtront ici.</p>';liste.appendChild(empty);}
+
       for(const d of data){
-        const bloc=document.createElement('article'); bloc.style.cssText='background:white;border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:14px 0';
+        const bloc=document.createElement('article'); bloc.dataset.status=d.statut;bloc.dataset.search=[d.nom_demandeur,d.destination,d.projet_service,d.chauffeur,d.immatriculation,d.id].join(' ').toLowerCase(); bloc.style.cssText='background:white;border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:14px 0';
         const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;bloc.appendChild(e);return e;};
         const date=v=>v?new Date(v).toLocaleDateString('fr-FR',{timeZone:'Africa/Niamey'}):'';
         add('h3','#'+d.id+' — '+d.nom_demandeur+' — '+d.statut);
@@ -1089,6 +1121,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
         }else{add('p','Chauffeur : '+(d.chauffeur||'—')+' | Véhicule : '+(d.vehicule||'—')+' | Immatriculation : '+(d.immatriculation||'—'));add('p',d.notification_envoyee?'Mail envoyé':'Mail non envoyé');if(d.statut==='VALIDEE'&&!d.notification_envoyee){const retry=add('button','Renvoyer le mail');retry.type='button';retry.onclick=async()=>{if(!confirm('Envoyer la notification à '+d.email_demandeur+' ?'))return;retry.disabled=true;try{await notifierAttribution(d);}catch(e){alert(e.message);}finally{await chargerAttributions();}};}}
         liste.appendChild(bloc);
       }
+      filtrerAttributions();
     }catch(err){etat.textContent='Erreur : '+(err.message||'Chargement impossible');}
   }
 

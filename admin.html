@@ -1009,6 +1009,15 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
   function getAdminRole() { return sessionStorage.getItem('admin_role') || 'logistique'; }
 
   
+  async function notifierAttribution(d){
+    const date=v=>new Date(v).toLocaleDateString('fr-FR',{timeZone:'Africa/Niamey'});
+    const message=['Bonjour '+d.nom_demandeur+',','','Votre demande de déplacement a été validée.','Chauffeur : '+d.chauffeur,'Téléphone : '+(d.telephone_chauffeur||'Non renseigné'),'Véhicule : '+d.vehicule,'Immatriculation : '+d.immatriculation,'Destination : '+d.destination,'Départ : '+date(d.date_depart),'Retour : '+date(d.date_retour),'','Cordialement,','Service Logistique — ONG ADKOUL'].join('\n');
+    const sent=await envoyerEmailAdmin(d.email_demandeur,'Confirmation d’attribution de chauffeur et véhicule',message,{donnees:{nom:d.nom_demandeur}});
+    if(!sent.success)throw new Error('Attribution validée — EmailJS : '+sent.error);
+    const {data,error}=await adkoulAuth.functions.invoke('valider-attribution',{body:{id:d.id,action:'confirmer_notification'}});
+    if(error||!data?.success)throw new Error('Mail accepté par EmailJS, mais suivi non enregistré. Vérifiez avant de renvoyer.');
+    alert('Attribution validée et mail accepté par EmailJS.');
+  }
   async function chargerAttributions(){
     const liste=document.getElementById('attributionListe'), etat=document.getElementById('attributionEtat');
     liste.replaceChildren(); etat.textContent='Chargement…';
@@ -1061,10 +1070,10 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
             if(!payload.chauffeur||!payload.vehicule||!payload.immatriculation)throw new Error('Champs obligatoires manquants');
             const {data:result,error}=await adkoulAuth.functions.invoke('valider-attribution',{body:{id:d.id,...payload}});
             if(error){let detail;try{detail=await error.context?.json();}catch{}throw new Error(detail?.error||detail?.message||error.message||'Validation impossible');}if(!result?.success)throw new Error(result?.error||'Validation impossible');
-            alert(result.notification_envoyee?'Attribution validée et mail envoyé.':'Attribution validée, mais mail non envoyé. Contactez le demandeur.');await chargerAttributions();
+            try{await notifierAttribution({...d,...payload});}catch(e){alert(e.message);}await chargerAttributions();
           }catch(err){alert(err.message||'Erreur de validation');}finally{b.disabled=false;}});
           bloc.appendChild(f);
-        }else{add('p','Chauffeur : '+(d.chauffeur||'—')+' | Véhicule : '+(d.vehicule||'—')+' | Immatriculation : '+(d.immatriculation||'—'));add('p',d.notification_envoyee?'Mail envoyé':'Mail non envoyé');}
+        }else{add('p','Chauffeur : '+(d.chauffeur||'—')+' | Véhicule : '+(d.vehicule||'—')+' | Immatriculation : '+(d.immatriculation||'—'));add('p',d.notification_envoyee?'Mail envoyé':'Mail non envoyé');if(d.statut==='VALIDEE'&&!d.notification_envoyee){const retry=add('button','Renvoyer le mail');retry.type='button';retry.onclick=async()=>{if(!confirm('Envoyer la notification à '+d.email_demandeur+' ?'))return;retry.disabled=true;try{await notifierAttribution(d);}catch(e){alert(e.message);}finally{await chargerAttributions();}};}}
         liste.appendChild(bloc);
       }
     }catch(err){etat.textContent='Erreur : '+(err.message||'Chargement impossible');}

@@ -431,6 +431,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
       <button class="nav-btn" id="navOrdres" onclick="afficherSection('ordres')">
         📄 Ordres (RH) <span class="notification-badge" id="badgeOrdres">0</span>
       </button>
+      <button class="nav-btn" id="navAttributions" style="display:none" onclick="afficherSection('attributions')">🚘 Attributions</button>
       <button class="nav-btn" id="navUsers" onclick="afficherSection('users')">👥 Utilisateurs</button>
       
       <div class="user-badge">
@@ -442,6 +443,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     </div>
   </header>
 
+  <section id="attributionsSection" style="display:none;padding:20px"><h2>Attribution de chauffeur et véhicule</h2><p>Demandes professionnelles — Service logistique</p><button type="button" onclick="chargerAttributions()">Actualiser</button><p id="attributionEtat" role="status"></p><div id="attributionListe"></div></section>
   <div id="accueilSection">
     <div class="dash-filters">
       <select id="filtreDateAccueil" onchange="mettreAJourGraphiques()">
@@ -921,6 +923,7 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
     document.getElementById('dashboard').style.display = 'block';
     const adminName = sessionStorage.getItem('admin_name') || 'Admin';
     const role = sessionStorage.getItem('admin_role') || 'logistique';
+    document.getElementById('navAttributions').style.display = ['logistique','directeur_logistique','assistant_logistique'].includes(role) ? 'inline-flex' : 'none';
     document.getElementById('userName').textContent = adminName;
     document.body.classList.toggle('assistant-location-mode', role === 'assistant_logistique');
     document.getElementById('locationDashboard').style.display = 'block';
@@ -1005,14 +1008,57 @@ body.assistant-location-mode .location-bell:focus-visible{outline:3px solid #f59
   function getAdminId() { return parseInt(sessionStorage.getItem('admin_id')) || null; }
   function getAdminRole() { return sessionStorage.getItem('admin_role') || 'logistique'; }
 
-  function afficherSection(section) {
-    if (getAdminRole() === 'assistant_logistique' && section !== 'ordres') return;
-    ['accueil', 'demandes', 'ordres', 'users'].forEach(sec => {
+  
+  async function chargerAttributions(){
+    const liste=document.getElementById('attributionListe'), etat=document.getElementById('attributionEtat');
+    liste.replaceChildren(); etat.textContent='Chargement…';
+    try{
+      const {data,error}=await adkoulAuth.from('attributions_vehicules').select('*').order('created_at',{ascending:false});
+      if(error) throw error;
+      etat.textContent=data.length+' demande(s)';
+      for(const d of data){
+        const bloc=document.createElement('article'); bloc.style.cssText='background:white;border:1px solid #cbd5e1;border-radius:12px;padding:18px;margin:14px 0';
+        const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;bloc.appendChild(e);return e;};
+        const date=v=>v?new Date(v).toLocaleDateString('fr-FR',{timeZone:'Africa/Niamey'}):'';
+        add('h3','#'+d.id+' — '+d.nom_demandeur+' — '+d.statut);
+        add('p',[d.poste,d.email_demandeur,d.projet_service].filter(Boolean).join(' | '));
+        add('p',d.bureau_depart+' → '+d.destination+' | '+date(d.date_depart)+' au '+date(d.date_retour));
+        add('p',d.type_vehicule==='VEHICULE_LOCATION'?'Véhicule de location':'Véhicule ONG ADKOUL');
+        add('p',d.objet_deplacement);
+        if(d.statut==='EN_ATTENTE'){
+          const f=document.createElement('form'); f.style.cssText='display:grid;gap:10px;max-width:650px';
+          const champs={chauffeur:'Nom du chauffeur',telephone_chauffeur:'Téléphone du chauffeur',vehicule:'Véhicule',immatriculation:'Immatriculation'};
+          const inputs={};
+          for(const [k,label] of Object.entries(champs)){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.style.cssText='display:block;width:100%;padding:10px';i.value=d[k]||'';i.maxLength=200;i.required=k!=='telephone_chauffeur';l.appendChild(i);f.appendChild(l);inputs[k]=i;}
+          const b=document.createElement('button');b.type='submit';b.textContent='Valider l’attribution';f.appendChild(b);
+          f.addEventListener('submit',async e=>{e.preventDefault();if(!confirm('Confirmer cette attribution ?'))return;b.disabled=true;try{
+            const {data:{user},error:authError}=await adkoulAuth.auth.getUser();if(authError||!user)throw new Error('Connexion requise');
+            const payload=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
+            if(!payload.chauffeur||!payload.vehicule||!payload.immatriculation)throw new Error('Champs obligatoires manquants');
+            const {data:updated,error}=await adkoulAuth.from('attributions_vehicules').update({...payload,statut:'VALIDEE',valide_par:user.id,date_validation:new Date().toISOString()}).eq('id',d.id).eq('statut','EN_ATTENTE').select('id');
+            if(error)throw error;if(updated.length!==1)throw new Error('Demande déjà traitée ou accès refusé');
+            alert('Attribution enregistrée. Notification automatique non encore activée.');await chargerAttributions();
+          }catch(err){alert(err.message||'Erreur de validation');}finally{b.disabled=false;}});
+          bloc.appendChild(f);
+        }else{add('p','Chauffeur : '+(d.chauffeur||'—')+' | Véhicule : '+(d.vehicule||'—')+' | Immatriculation : '+(d.immatriculation||'—'));add('p',d.notification_envoyee?'Mail envoyé':'Mail non envoyé');}
+        liste.appendChild(bloc);
+      }
+    }catch(err){etat.textContent='Erreur : '+(err.message||'Chargement impossible');}
+  }
+
+function afficherSection(section) {
+    if (getAdminRole() === 'assistant_logistique' && section !== 'ordres' && section !== 'attributions') return;
+    ['accueil', 'demandes', 'ordres', 'users', 'attributions'].forEach(sec => {
       document.getElementById(sec + 'Section').style.display = 'none';
       const navBtn = document.getElementById('nav' + sec.charAt(0).toUpperCase() + sec.slice(1));
       if(navBtn) navBtn.classList.remove('active');
     });
-    if (section === 'accueil') {
+    if (section === 'attributions') {
+      if (!['logistique','directeur_logistique','assistant_logistique'].includes(getAdminRole())) return;
+      document.getElementById('attributionsSection').style.display='block';
+      document.getElementById('navAttributions').classList.add('active');
+      chargerAttributions();
+    } else if (section === 'accueil') {
       document.getElementById('accueilSection').style.display = 'block';
       const btn = document.getElementById('navAccueil');
       if(btn) btn.classList.add('active');

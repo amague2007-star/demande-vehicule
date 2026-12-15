@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3c72">
+<title>ADKOUL — Attribution de chauffeur et véhicule</title>
+<link rel="icon" href="logo.webp">
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#eef2f7;
+  color:#1e293b;
+}
+.container{
+  max-width:900px;
+  margin:25px auto;
+  padding:15px;
+}
+.header{
+  background:linear-gradient(135deg,#1e3c72,#2563eb);
+  color:white;
+  padding:30px 20px;
+  text-align:center;
+  border-radius:18px 18px 0 0;
+}
+.header img{
+  width:75px;
+  background:white;
+  padding:7px;
+  border-radius:12px;
+}
+.header h1{
+  font-size:25px;
+  margin:15px 0 10px;
+}
+.header p{
+  font-size:14px;
+  line-height:1.6;
+}
+form{
+  background:white;
+  padding:30px;
+  border-radius:0 0 18px 18px;
+  box-shadow:0 10px 35px #00000012;
+}
+.section-title{
+  color:#1e3c72;
+  font-size:18px;
+  font-weight:bold;
+  border-bottom:2px solid #e2e8f0;
+  padding-bottom:12px;
+  margin:10px 0 22px;
+}
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
+}
+.field{margin-bottom:20px}
+label{
+  display:block;
+  font-size:14px;
+  font-weight:bold;
+  margin-bottom:8px;
+}
+.required{color:#dc2626}
+input,select,textarea{
+  width:100%;
+  padding:13px;
+  border:1px solid #cbd5e1;
+  border-radius:8px;
+  background:#f8fafc;
+  font:inherit;
+  color:#1e293b;
+}
+input:focus,select:focus,textarea:focus{
+  outline:2px solid #93c5fd;
+  border-color:#2563eb;
+  background:white;
+}
+textarea{
+  min-height:120px;
+  resize:vertical;
+}
+.notice{
+  background:#eff6ff;
+  color:#1e40af;
+  padding:15px;
+  border-radius:8px;
+  font-size:14px;
+  line-height:1.6;
+  margin:10px 0 25px;
+}
+button{
+  width:100%;
+  border:0;
+  background:linear-gradient(135deg,#15803d,#22a06b);
+  color:white;
+  padding:16px;
+  border-radius:10px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:disabled{
+  opacity:.6;
+  cursor:not-allowed;
+}
+#message{
+  display:none;
+  margin-top:20px;
+  padding:16px;
+  border-radius:8px;
+  line-height:1.6;
+}
+.success{
+  background:#dcfce7;
+  color:#166534;
+}
+.error{
+  background:#fee2e2;
+  color:#991b1b;
+}
+.retour{
+  display:inline-block;
+  margin-bottom:15px;
+  color:#1e3c72;
+  text-decoration:none;
+  font-weight:bold;
+}
+footer{
+  text-align:center;
+  color:#64748b;
+  padding:25px;
+  font-size:13px;
+}
+@media(max-width:650px){
+  .grid{grid-template-columns:1fr;gap:0}
+  form{padding:20px}
+  .header h1{font-size:21px}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<a class="retour" href="index.html">
+  ← Retour au portail ADKOUL
+</a>
+
+<header class="header">
+  <img src="logo.webp" alt="ONG ADKOUL">
+  <h1>ONG ADKOUL</h1>
+  <h1>Attribution de chauffeur et véhicule</h1>
+  <p>Fiche de renseignements pour les déplacements professionnels</p>
+</header>
+
+<form id="attributionForm">
+
+<div class="section-title">
+  👤 Informations du demandeur
+</div>
+
+<div class="grid">
+
+  <div class="field">
+    <label for="nom">Nom complet <span class="required">*</span></label>
+    <input id="nom" type="text" maxlength="200" required>
+  </div>
+
+  <div class="field">
+    <label for="poste">Poste occupé <span class="required">*</span></label>
+    <input id="poste" type="text" maxlength="200" required>
+  </div>
+
+  <div class="field">
+    <label for="email">Adresse e-mail <span class="required">*</span></label>
+    <input id="email" type="email" maxlength="254" required>
+  </div>
+
+  <div class="field">
+    <label for="bureau">Bureau de départ <span class="required">*</span></label>
+    <input id="bureau" type="text" maxlength="200"
+      placeholder="Niamey, Tahoua, Diffa..." required>
+  </div>
+
+</div>
+
+<div class="section-title">
+  📍 Informations sur le déplacement
+</div>
+
+<div class="grid">
+
+  <div class="field">
+    <label for="depart">Date et heure de départ <span class="required">*</span></label>
+    <input id="depart" type="datetime-local" required>
+  </div>
+
+  <div class="field">
+    <label for="retour">Date et heure de retour <span class="required">*</span></label>
+    <input id="retour" type="datetime-local" required>
+  </div>
+
+  <div class="field">
+    <label for="destination">Destination <span class="required">*</span></label>
+    <input id="destination" type="text" maxlength="200" required>
+  </div>
+
+  <div class="field">
+    <label for="projet">Projet / Service <span class="required">*</span></label>
+    <input id="projet" type="text" maxlength="200" required>
+  </div>
+
+</div>
+
+<div class="field">
+  <label for="type">Moyen de déplacement <span class="required">*</span></label>
+  <select id="type" required>
+    <option value="">— Sélectionnez —</option>
+    <option value="VEHICULE_ADKOUL">Véhicule ONG ADKOUL</option>
+    <option value="VEHICULE_LOCATION">Véhicule de location</option>
+  </select>
+</div>
+
+<div class="field">
+  <label for="objet">Objet du déplacement <span class="required">*</span></label>
+  <textarea id="objet" maxlength="3000"
+    placeholder="Précisez le motif du déplacement..." required></textarea>
+</div>
+
+<div class="notice">
+  ℹ️ Le chauffeur et le véhicule seront attribués par le service logistique après traitement de votre demande.
+</div>
+
+<button type="submit" id="btnSubmit">
+  Envoyer la demande
+</button>
+
+<div id="message" role="status" aria-live="polite"></div>
+
+</form>
+
+<footer>
+  <strong>ONG ADKOUL</strong><br><br>
+  Service Logistique — Gestion des déplacements
+</footer>
+
+</div>
+
+<script>
+const SUPABASE_URL =
+  "https://mvmzhdvkeromtljnvrow.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_Wd7mDCVh2xZd-mjUxWFxPQ_tjJkdsdh";
+
+const form = document.getElementById("attributionForm");
+const bouton = document.getElementById("btnSubmit");
+const message = document.getElementById("message");
+
+const valeur = id =>
+  document.getElementById(id).value.trim();
+
+function afficherMessage(texte, succes){
+  message.textContent = texte;
+  message.className = succes ? "success" : "error";
+  message.style.display = "block";
+}
+
+form.addEventListener("submit", async function(e){
+
+  e.preventDefault();
+
+  if(!form.reportValidity()) return;
+
+  // Les déplacements sont exprimés en heure du Niger.
+  const depart = new Date(valeur("depart") + ":00+01:00");
+  const retour = new Date(valeur("retour") + ":00+01:00");
+
+  if(!Number.isFinite(depart.getTime()) ||
+     !Number.isFinite(retour.getTime()) ||
+     retour < depart){
+    afficherMessage(
+      "Veuillez vérifier les dates de déplacement.",
+      false
+    );
+    return;
+  }
+
+  const demande = {
+    nom_demandeur: valeur("nom"),
+    email_demandeur: valeur("email"),
+    poste: valeur("poste"),
+    bureau_depart: valeur("bureau"),
+    projet_service: valeur("projet"),
+    destination: valeur("destination"),
+    objet_deplacement: valeur("objet"),
+    date_depart: depart.toISOString(),
+    date_retour: retour.toISOString(),
+    type_vehicule: valeur("type")
+  };
+
+  bouton.disabled = true;
+  bouton.textContent = "Transmission en cours...";
+  message.style.display = "none";
+
+  try{
+
+    const response = await fetch(
+      SUPABASE_URL + "/functions/v1/creer-attribution",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_KEY
+        },
+        body: JSON.stringify(demande)
+      }
+    );
+
+    const data = await response.json();
+
+    if(!response.ok || !data.success){
+      throw new Error(
+        data.error ||
+        data.message ||
+        "Impossible de transmettre la demande."
+      );
+    }
+
+    afficherMessage(
+      "Votre demande a été enregistrée et transmise au service logistique.",
+      true
+    );
+
+    form.reset();
+
+  }catch(error){
+
+    afficherMessage(
+      error.message || "Erreur de connexion.",
+      false
+    );
+
+  }finally{
+
+    bouton.disabled = false;
+    bouton.textContent = "Envoyer la demande";
+
+  }
+
+});
+</script>
+
+</body>
+</html>
